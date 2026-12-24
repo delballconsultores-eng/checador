@@ -72,9 +72,9 @@ function reconocer(desc,plan){let mejor=null,seg=null;
   if(!mejor||mejor.d>=UMBRAL)return null;if(seg&&seg.d-mejor.d<MARGEN)return null;return mejor}
 /* ---------- retos de vida (se piden dos al azar) ---------- */
 const RETOS={
-  parpadeo:{txt:'Parpadea dos veces',nuevo:()=>({n:0,cerrado:false,abierto:false}),paso(s,m){if(m.ear>0.26)s.abierto=true;if(s.abierto&&m.ear<0.2&&!s.cerrado)s.cerrado=true;if(s.cerrado&&m.ear>0.25){s.n++;s.cerrado=false}return s.n>=2}},
-  sonrisa:{txt:'Sonríe',nuevo:()=>({base:[],k:0}),paso(s,m){if(s.base.length<6){s.base.push(m.sonrisa);return false}const b=s.base.slice().sort()[3];if(m.sonrisa>b*1.12){s.k++}else s.k=0;return s.k>=2}},
-  giro:{txt:'Gira la cabeza a un lado y regresa',nuevo:()=>({giro:false}),paso(s,m){if(m.yaw<0.36||m.yaw>0.64)s.giro=true;return s.giro&&frontal(m)}}};
+  parpadeo:{txt:'Parpadea una vez, despacio',nuevo:()=>({max:0,cerr:false,n:0}),paso(s,m){if(m.ear>s.max)s.max=m.ear;if(s.max<0.16)return false;if(!s.cerr&&m.ear<s.max*0.78)s.cerr=true;else if(s.cerr&&m.ear>s.max*0.88){s.n++;s.cerr=false}return s.n>=1}},
+  sonrisa:{txt:'Sonríe con los dientes',nuevo:()=>({base:[],k:0}),paso(s,m){if(s.base.length<5){s.base.push(m.sonrisa);return false}const b=s.base.reduce((x,y)=>x+y,0)/s.base.length;if(m.sonrisa>b*1.07){s.k++}else s.k=0;return s.k>=2}},
+  giro:{txt:'Gira la cabeza a un lado y regresa',nuevo:()=>({giro:false}),paso(s,m){if(m.yaw<0.40||m.yaw>0.60)s.giro=true;return s.giro&&m.yaw>0.43&&m.yaw<0.57}}};
 function elegirRetos(){const k=Object.keys(RETOS).sort(()=>Math.random()-.5);return k.slice(0,2)}
 
 /* ---------- cola sin conexión (IndexedDB) ---------- */
@@ -132,7 +132,7 @@ async function verificar(){
     const retos=elegirRetos();
     for(const k of retos){
       const R=RETOS[k],st=R.nuevo();msg(R.txt,'Mirando a la cámara','go');
-      const fin=Date.now()+9000;let paso=false;
+      const fin=Date.now()+14000;let paso=false;
       while(Date.now()<fin){
         const r=await ver();if(!r){await sleep(120);continue}
         const m=medidas(r.landmarks.positions);dbg('reto '+k+' ear '+m.ear.toFixed(2)+' yaw '+m.yaw.toFixed(2)+' son '+m.sonrisa.toFixed(3));
