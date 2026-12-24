@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b3b73"><title>Checador Kari Kari</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#07101f;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0}#v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+#shade{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(7,16,31,0) 38%,rgba(7,16,31,.78) 100%)}
+#ring{position:absolute;left:50%;top:44%;width:min(62vw,52vh);aspect-ratio:3/4;transform:translate(-50%,-50%);border:5px solid rgba(255,255,255,.55);border-radius:46%;transition:border-color .2s}
+#ring.ok{border-color:#22c55e}#ring.bad{border-color:#ef4444}#ring.go{border-color:#38bdf8}
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:14px;align-items:center;padding:12px 16px;background:linear-gradient(#07101fcc,transparent)}
+#clock{font-size:30px;font-weight:700;letter-spacing:1px}#suc{opacity:.85;flex:1}#net{font-size:14px;padding:4px 10px;border-radius:99px;background:#16a34a}#net.off{background:#d97706}
+#gear{background:none;border:0;color:#fff;font-size:26px;opacity:.55;cursor:pointer}
+#msg{position:absolute;left:0;right:0;bottom:14%;text-align:center;padding:0 20px}
+#big{font-size:clamp(26px,5.5vw,52px);font-weight:800;text-shadow:0 2px 12px #000}#sub{font-size:clamp(16px,2.6vw,24px);opacity:.92;margin-top:6px;text-shadow:0 2px 8px #000}
+#dbg{position:absolute;left:8px;bottom:8px;font:12px monospace;background:#000a;padding:6px 8px;border-radius:8px;display:none;white-space:pre}
+.modal{position:fixed;inset:0;background:#07101fee;display:none;align-items:center;justify-content:center;z-index:10;padding:14px}.modal.on{display:flex}
+.box{background:#fff;color:#0b1b33;border-radius:16px;padding:20px;width:min(640px,100%);max-height:92vh;overflow:auto}
+.box h2{margin:0 0 6px}.box p{margin:6px 0}textarea,input[type=text],input[type=password],input[type=search]{width:100%;font-size:17px;padding:10px;border:1px solid #cbd5e1;border-radius:10px}
+button.b{font-size:17px;padding:11px 16px;border-radius:10px;border:1px solid #0b3b73;background:#0b3b73;color:#fff;cursor:pointer;margin:4px 6px 4px 0}button.b.s{background:#fff;color:#0b3b73}button.b.r{background:#fff;color:#c0392b;border-color:#c0392b}
+.emp{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #e2e8f0}.emp b{flex:1}.pill{font-size:13px;padding:3px 9px;border-radius:99px;background:#e2e8f0}.pill.ok{background:#bbf7d0;color:#14532d}
+.err{color:#c0392b;font-weight:600}
+</style></head><body>
+<div id="app">
+  <video id="v" playsinline muted autoplay></video><div id="shade"></div><div id="ring"></div>
+  <div id="top"><span id="clock">--:--:--</span><span id="suc"></span><span id="net">En línea</span><button id="gear" title="Administración">⚙</button></div>
+  <div id="msg"><div id="big">Cargando…</div><div id="sub"></div></div>
+  <div id="dbg"></div>
+</div>
+
+<div class="modal" id="mSetup"><div class="box"><h2>Activar esta tablet</h2>
+  <p>En el panel Kari Kari RH → Incidencias y asistencia → Checadas, copia el <b>Código de activación</b> de la sucursal y pégalo aquí.</p>
+  <textarea id="code" rows="4" placeholder="Pega aquí el código de activación"></textarea><div id="setErr" class="err"></div>
+  <button class="b" id="bAct">Activar</button></div></div>
+
+<div class="modal" id="mPin"><div class="box"><h2>Administración</h2><p>Escribe el PIN de altas (lo tiene RH).</p>
+  <input type="password" id="pin" inputmode="numeric" placeholder="PIN"><div id="pinErr" class="err"></div>
+  <button class="b" id="bPin">Entrar</button><button class="b s" data-close>Cancelar</button></div></div>
+
+<div class="modal" id="mAdm"><div class="box"><h2>Caras registradas</h2>
+  <p>Registra la cara de cada colaborador (con su consentimiento por escrito ya firmado). Si no aparece alguien, falta su <b>ID de checador</b> en el panel.</p>
+  <input type="search" id="q" placeholder="Buscar colaborador"><div id="lst"></div>
+  <p style="margin-top:12px"><button class="b s" id="bSync">Actualizar huellas</button><button class="b r" id="bReset">Desactivar esta tablet</button><button class="b s" data-close>Cerrar</button></p></div></div>
+
+<div class="modal" id="mCons"><div class="box"><h2 id="cTit">Registrar cara</h2>
+  <p>Antes de empezar confirma que <b>el colaborador firmó el aviso de privacidad y el consentimiento por escrito</b> para el uso de su imagen facial en el control de asistencia.</p>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="cOk" style="width:24px;height:24px"><span>Sí, el consentimiento por escrito está firmado y guardado en su expediente.</span></label>
+  <button class="b" id="bGo">Empezar captura</button><button class="b s" data-close>Cancelar</button></div></div>
+
+<script src="face-api.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const UMBRAL=0.5, MARGEN=0.04, ESPERA_REPETIDA=90000;
+let CFG=null,PLAN=[],modo='idle',DBG=false,tickN=0;
+try{CFG=JSON.parse(localStorage.getItem('kk_cfg')||'null')}catch(e){}
+try{PLAN=JSON.parse(localStorage.getItem('kk_plan')||'[]')}catch(e){}
+const ultimo={};  // id -> ms de la última checada
+const p2=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function msg(big,sub,ring){$('#big').textContent=big||'';$('#sub').textContent=sub||'';$('#ring').className=ring||''}
+
+/* ---------- medidas de la cara (puras, con los 68 puntos) ---------- */
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function ojo(P,i){return (dist(P[i+1],P[i+5])+dist(P[i+2],P[i+4]))/(2*dist(P[i],P[i+3]))}
+function medidas(P){const w=dist(P[0],P[16])||1;return{ear:(ojo(P,36)+ojo(P,42))/2,yaw:(P[30].x-P[0].x)/(P[16].x-P[0].x||1),sonrisa:dist(P[48],P[54])/w}}
+const frontal=m=>m.yaw>0.42&&m.yaw<0.58;
+const euclid=(a,b)=>{let s=0;for(let i=0;i<128;i++){const d=a[i]-b[i];s+=d*d}return Math.sqrt(s)};
+function reconocer(desc,plan){let mejor=null,seg=null;
+  plan.forEach(p=>{const d=Math.min.apply(null,p.d.map(x=>euclid(desc,x)));if(!mejor||d<mejor.d){seg=mejor;mejor={p,d}}else if(!seg||d<seg.d)seg={p,d}});
+  if(!mejor||mejor.d>=UMBRAL)return null;if(seg&&seg.d-mejor.d<MARGEN)return null;return mejor}
+/* ---------- retos de vida (se piden dos al azar) ---------- */
+const RETOS={
+  parpadeo:{txt:'Parpadea dos veces',nuevo:()=>({n:0,cerrado:false,abierto:false}),paso(s,m){if(m.ear>0.26)s.abierto=true;if(s.abierto&&m.ear<0.2&&!s.cerrado)s.cerrado=true;if(s.cerrado&&m.ear>0.25){s.n++;s.cerrado=false}return s.n>=2}},
+  sonrisa:{txt:'Sonríe',nuevo:()=>({base:[],k:0}),paso(s,m){if(s.base.length<6){s.base.push(m.sonrisa);return false}const b=s.base.slice().sort()[3];if(m.sonrisa>b*1.12){s.k++}else s.k=0;return s.k>=2}},
+  giro:{txt:'Gira la cabeza a un lado y regresa',nuevo:()=>({giro:false}),paso(s,m){if(m.yaw<0.36||m.yaw>0.64)s.giro=true;return s.giro&&frontal(m)}}};
+function elegirRetos(){const k=Object.keys(RETOS).sort(()=>Math.random()-.5);return k.slice(0,2)}
+
+/* ---------- cola sin conexión (IndexedDB) ---------- */
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('kk_chk',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function qAdd(it){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('q','readwrite');t.objectStore('q').add(it);t.oncomplete=ok;t.onerror=()=>no(t.error)})}
+async function qAll(){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('q'),o=t.objectStore('q'),out=[];o.openCursor().onsuccess=e=>{const c=e.target.result;if(c){out.push({k:c.key,v:c.value});c.continue()}else ok(out)};t.onerror=()=>no(t.error)})}
+async function qDel(k){const d=await idb();return new Promise(ok=>{const t=d.transaction('q','readwrite');t.objectStore('q').delete(k);t.oncomplete=ok})}
+async function qPut(k,v){const d=await idb();return new Promise(ok=>{const t=d.transaction('q','readwrite');t.objectStore('q').put(v,k);t.oncomplete=ok})}
+
+/* ---------- comunicación con el sistema (Apps Script) ---------- */
+async function api(a,extra){
+  const body=Object.assign({k:CFG.k,s:CFG.s,d:'Tablet '+(CFG.n||''),a},extra||{});
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),25000);
+  try{const r=await fetch(CFG.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:c.signal});return await r.json()}finally{clearTimeout(to)}
+}
+let enviando=false;
+async function vaciar(){if(!CFG||enviando)return;enviando=true;
+  try{for(const {k,v} of await qAll()){let r;try{r=await api('chk',v)}catch(e){if(!v.o){v.o=true;await qPut(k,v)}break}
+      if(r&&(r.ok||/no válida/.test(r.error||''))){await qDel(k)}else{if(!v.o){v.o=true;await qPut(k,v)}break}}}finally{enviando=false}
+  estado()}
+async function sincronizar(){if(!CFG)return false;try{const r=await api('plan');if(r&&r.ok){PLAN=r.plan||[];localStorage.setItem('kk_plan',JSON.stringify(PLAN));return true}}catch(e){}return false}
+async function estado(){const n=(await qAll()).length,off=!navigator.onLine;const e=$('#net');e.className=off?'off':'';e.textContent=(off?'Sin conexión':'En línea')+(n?' · '+n+' pendiente'+(n>1?'s':''):'')}
+
+/* ---------- cámara y detección ---------- */
+let video=$('#v'),listo=false;
+const OPT=()=>new faceapi.TinyFaceDetectorOptions({inputSize:256,scoreThreshold:0.5});
+async function cargarModelos(){await faceapi.nets.tinyFaceDetector.loadFromUri('models');await faceapi.nets.faceLandmark68Net.loadFromUri('models');await faceapi.nets.faceRecognitionNet.loadFromUri('models');listo=true}
+async function camara(){const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=s;await video.play()}
+const ver=async()=>faceapi.detectSingleFace(video,OPT()).withFaceLandmarks();
+const verDesc=async()=>faceapi.detectSingleFace(video,OPT()).withFaceLandmarks().withFaceDescriptor();
+function foto(){const c=document.createElement('canvas'),w=320,h=Math.round(w*video.videoHeight/video.videoWidth)||240;c.width=w;c.height=h;c.getContext('2d').drawImage(video,0,0,w,h);return c.toDataURL('image/jpeg',0.6).split(',')[1]}
+function dbg(t){if(DBG)$('#dbg').textContent=t}
+
+/* ---------- ciclo principal ---------- */
+async function ciclo(){
+  while(true){
+    try{
+      if(modo!=='idle'||!listo||!CFG){await sleep(300);continue}
+      if(!PLAN.length){msg('Sin caras registradas','Pide a RH que registre las caras (⚙)','');await sleep(1500);continue}
+      msg('Acércate a la cámara','Mira de frente','');
+      const r=await ver();if(!r){dbg('sin cara');await sleep(250);continue}
+      const m=medidas(r.landmarks.positions),caja=r.detection.box;
+      dbg('ear '+m.ear.toFixed(2)+' yaw '+m.yaw.toFixed(2)+' sonrisa '+m.sonrisa.toFixed(3)+'\ncara '+Math.round(caja.width)+'px');
+      if(caja.width<video.videoWidth*0.28){msg('Acércate un poco más','','');await sleep(200);continue}
+      if(!frontal(m)){msg('Mira de frente','','');await sleep(200);continue}
+      await verificar();
+    }catch(e){dbg('error '+(e&&e.message));await sleep(800)}
+  }
+}
+async function verificar(){
+  modo='verif';
+  try{
+    msg('Quédate quieto…','','go');
+    const d0=await verDesc();if(!d0){modo='idle';return}
+    const retos=elegirRetos();
+    for(const k of retos){
+      const R=RETOS[k],st=R.nuevo();msg(R.txt,'Mirando a la cámara','go');
+      const fin=Date.now()+9000;let paso=false;
+      while(Date.now()<fin){
+        const r=await ver();if(!r){await sleep(120);continue}
+        const m=medidas(r.landmarks.positions);dbg('reto '+k+' ear '+m.ear.toFixed(2)+' yaw '+m.yaw.toFixed(2)+' son '+m.sonrisa.toFixed(3));
+        if(R.paso(st,m)){paso=true;break}await sleep(60)}
+      if(!paso){msg('No pude comprobar que eres tú','Inténtalo de nuevo','bad');await sleep(2200);return}
+    }
+    msg('Mira de frente','Un segundo…','go');await sleep(500);
+    let d1=null;for(let i=0;i<8&&!d1;i++){const r=await verDesc();if(r&&frontal(medidas(r.landmarks.positions)))d1=r;else await sleep(150)}
+    if(!d1){msg('No te vi bien','Inténtalo de nuevo','bad');await sleep(2000);return}
+    const f=foto(),a=reconocer(d1.descriptor,PLAN),b=a&&euclid(d0.descriptor,a.p.d.reduce((x,y)=>euclid(d0.descriptor,x)<euclid(d0.descriptor,y)?x:y))<UMBRAL+0.05;
+    if(!a||!b){msg('No te reconocí','Intenta otra vez o pide apoyo a tu gerente','bad');await sleep(2600);return}
+    const ahora=Date.now();
+    if(ultimo[a.p.i]&&ahora-ultimo[a.p.i]<ESPERA_REPETIDA){msg('Ya checaste hace un momento',a.p.n,'ok');await sleep(2500);return}
+    ultimo[a.p.i]=ahora;const t=fmt(new Date());
+    await qAdd({i:a.p.i,t,f,m:Math.round((1-a.d)*100),o:!navigator.onLine});
+    msg('✔ '+a.p.n,'Checada registrada · '+t.slice(11,16),'ok');vaciar();await sleep(3200);
+  }catch(e){dbg('error '+(e&&e.message));msg('Intenta de nuevo','','bad');await sleep(1500)}
+  finally{modo='idle'}
+}
+
+/* ---------- administración y alta de caras ---------- */
+let PIN='',EMPS=[];
+const abrir=id=>$(id).classList.add('on'),cerrar=id=>$(id).classList.remove('on');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.modal').classList.remove('on'));
+$('#gear').onclick=()=>{$('#pin').value='';$('#pinErr').textContent='';abrir('#mPin')};
+$('#bPin').onclick=async()=>{PIN=$('#pin').value.trim();if(!CFG)return;try{const r=await api('emp',{pin:PIN});if(!r.ok){$('#pinErr').textContent=r.error||'PIN incorrecto';return}EMPS=r.emp||[];cerrar('#mPin');pintar();abrir('#mAdm')}catch(e){$('#pinErr').textContent='No hay conexión con el sistema.'}};
+function pintar(){const q=($('#q').value||'').toLowerCase();$('#lst').innerHTML=EMPS.filter(e=>e.n.toLowerCase().includes(q)).map(e=>`<div class="emp"><b>${e.n.replace(/[<>&]/g,'')}</b><span class="pill ${e.c?'ok':''}">${e.c?'✔ registrada':'sin cara'}</span><button class="b" data-i="${e.i}" data-a="alta">${e.c?'Volver a registrar':'Registrar cara'}</button>${e.c?`<button class="b r" data-i="${e.i}" data-a="borrar">Borrar</button>`:''}</div>`).join('')||'<p>No hay colaboradores con ID de checador en esta sucursal.</p>'}
+$('#q').oninput=pintar;
+$('#lst').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i,emp=EMPS.find(x=>x.i===i);
+  if(b.dataset.a==='borrar'){if(!confirm('¿Borrar la cara de '+emp.n+'? Dejará de poder checar con su cara.'))return;try{const r=await api('borrar',{pin:PIN,i});if(!r.ok)return alert(r.error||'No se pudo');emp.c=false;pintar();sincronizar()}catch(x){alert('Sin conexión')}return}
+  actual=emp;$('#cTit').textContent='Registrar cara de '+emp.n;$('#cOk').checked=false;cerrar('#mAdm');abrir('#mCons')};
+let actual=null;
+$('#bGo').onclick=async()=>{if(!$('#cOk').checked)return alert('Confirma el consentimiento por escrito.');cerrar('#mCons');await capturarAlta()};
+async function capturarAlta(){
+  modo='alta';const guia=[['Mira de frente',f=>f],['Mira de frente',f=>f],['Gira un poco a un lado',null],['Gira un poco al otro lado',null],['Sonríe',null],['Mira de frente',f=>f]],D=[];
+  try{
+    for(const [txt,req] of guia){let ok=false;msg(txt,actual.n,'go');await sleep(1300);
+      for(let i=0;i<14&&!ok;i++){const r=await verDesc();if(r&&r.detection.score>0.6){const m=medidas(r.landmarks.positions);if(!req||frontal(m)){D.push(Array.from(r.descriptor));ok=true}}await sleep(150)}
+      if(!ok){msg('No se vio la cara','Repite el registro con buena luz','bad');await sleep(2500);return}}
+    msg('Guardando…','','go');
+    const r=await api('alta',{pin:PIN,i:actual.i,d:D,consent:true,by:'RH (tablet)'});
+    if(!r.ok){msg('No se guardó',r.error||'','bad');await sleep(2800);return}
+    actual.c=true;msg('✔ Cara registrada',actual.n,'ok');await sleep(2200);await sincronizar();
+  }catch(e){msg('Falló el registro','Revisa la conexión','bad');await sleep(2500)}
+  finally{modo='idle';pintar();abrir('#mAdm')}
+}
+$('#bSync').onclick=async()=>{$('#bSync').textContent='Actualizando…';const ok=await sincronizar();$('#bSync').textContent=ok?'✔ Actualizado ('+PLAN.length+' caras)':'No se pudo actualizar'};
+$('#bReset').onclick=()=>{if(confirm('¿Desactivar esta tablet? Tendrás que pegar de nuevo el código de activación.')){localStorage.removeItem('kk_cfg');localStorage.removeItem('kk_plan');location.reload()}};
+
+/* ---------- activación ---------- */
+$('#bAct').onclick=async()=>{const t=$('#code').value.trim();let c;
+  try{c=JSON.parse(decodeURIComponent(escape(atob(t))));if(!c.u||!c.k||!c.s)throw 0}catch(e){$('#setErr').textContent='El código no es válido. Cópialo completo desde el panel.';return}
+  CFG=c;$('#setErr').textContent='Comprobando…';
+  try{const r=await api('hola');if(!r.ok)throw 0}catch(e){CFG=null;$('#setErr').textContent='No se pudo conectar con el sistema. Revisa el internet y el código.';return}
+  localStorage.setItem('kk_cfg',JSON.stringify(c));await sincronizar();location.reload()};
+
+/* ---------- arranque ---------- */
+setInterval(()=>{$('#clock').textContent=new Date().toTimeString().slice(0,8)},1000);
+let toques=0;$('#clock').onclick=()=>{if(++toques>=5){toques=0;DBG=!DBG;$('#dbg').style.display=DBG?'block':'none'}};
+addEventListener('online',()=>{estado();vaciar();sincronizar()});addEventListener('offline',estado);
+setInterval(()=>{vaciar();if(navigator.onLine&&modo==='idle')sincronizar()},60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+(async()=>{
+  estado();$('#suc').textContent=CFG?(CFG.n||''):'';
+  if(!CFG){msg('Tablet sin activar','');abrir('#mSetup');return}
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})})}catch(e){}
+  try{msg('Cargando reconocedor…','Un momento');await cargarModelos();msg('Abriendo cámara…','');await camara()}
+  catch(e){msg('No se pudo abrir la cámara','Permite el acceso a la cámara en el navegador y recarga','bad');return}
+  sincronizar().then(vaciar);ciclo();
+})();
+</script></body></html>
