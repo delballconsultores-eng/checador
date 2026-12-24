@@ -51,7 +51,7 @@ button.b{font-size:17px;padding:11px 16px;border-radius:10px;border:1px solid #0
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
-const UMBRAL=0.5, MARGEN=0.04, ESPERA_REPETIDA=90000;
+const UMBRAL=0.55, MARGEN=0.04, ESPERA_REPETIDA=90000;
 let CFG=null,PLAN=[],modo='idle',DBG=false,tickN=0;
 try{CFG=JSON.parse(localStorage.getItem('kk_cfg')||'null')}catch(e){}
 try{PLAN=JSON.parse(localStorage.getItem('kk_plan')||'[]')}catch(e){}
@@ -143,7 +143,7 @@ async function verificar(){
     let d1=null;for(let i=0;i<8&&!d1;i++){const r=await verDesc();if(r&&frontal(medidas(r.landmarks.positions)))d1=r;else await sleep(150)}
     if(!d1){msg('No te vi bien','Inténtalo de nuevo','bad');await sleep(2000);return}
     const f=foto(),a=reconocer(d1.descriptor,PLAN),b=a&&euclid(d0.descriptor,a.p.d.reduce((x,y)=>euclid(d0.descriptor,x)<euclid(d0.descriptor,y)?x:y))<UMBRAL+0.05;
-    if(!a||!b){msg('No te reconocí','Intenta otra vez o pide apoyo a tu gerente','bad');await sleep(2600);return}
+    if(!a||!b){const dm=PLAN.length?Math.min(...PLAN.map(p=>Math.min(...p.d.map(x=>euclid(d1.descriptor,x))))):null;msg('No te reconocí','Intenta otra vez o pide apoyo a tu gerente'+(dm===null?' · sin caras en la tablet':' · distancia '+dm.toFixed(2)+' (necesita < '+UMBRAL+')'),'bad');await sleep(2600);return}
     const ahora=Date.now();
     if(ultimo[a.p.i]&&ahora-ultimo[a.p.i]<ESPERA_REPETIDA){msg('Ya checaste hace un momento',a.p.n,'ok');await sleep(2500);return}
     ultimo[a.p.i]=ahora;const t=fmt(new Date());
