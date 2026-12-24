@@ -169,9 +169,13 @@ $('#bGo').onclick=async()=>{if(!$('#cOk').checked)return alert('Confirma el cons
 async function capturarAlta(){
   modo='alta';const guia=[['Mira de frente',f=>f],['Mira de frente',f=>f],['Gira un poco a un lado',null],['Gira un poco al otro lado',null],['Sonríe',null],['Mira de frente',f=>f]],D=[];
   try{
-    for(const [txt,req] of guia){let ok=false;msg(txt,actual.n,'go');await sleep(1300);
-      for(let i=0;i<14&&!ok;i++){const r=await verDesc();if(r&&r.detection.score>0.6){const m=medidas(r.landmarks.positions);if(!req||frontal(m)){D.push(Array.from(r.descriptor));ok=true}}await sleep(150)}
-      if(!ok){msg('No se vio la cara','Repite el registro con buena luz','bad');await sleep(2500);return}}
+    for(const [txt,req] of guia){let ok=false;
+      for(let ronda=0;ronda<3&&!ok;ronda++){msg(txt,ronda?'No se vio bien. Otra vez: '+actual.n:actual.n,ronda?'bad':'go');await sleep(ronda?1800:1300);msg(txt,actual.n,'go');
+        for(let i=0;i<24&&!ok;i++){const r=await verDesc();if(r&&r.detection.score>(req?0.6:0.4)){const m=medidas(r.landmarks.positions);if(!req||frontal(m)){D.push(Array.from(r.descriptor));ok=true}}await sleep(150)}}
+      if(!ok){msg('No se vio la cara en el paso: '+txt,'Más luz de frente y repite el registro','bad');await sleep(3500);return}}
+    const base=D[0],bien=D.filter(x=>euclid(base,x)<0.62);
+    if(bien.length<4){msg('Las capturas no se parecen entre sí','Sin gorra ni lentes, con luz de frente. Repite el registro','bad');await sleep(3500);return}
+    D.length=0;bien.forEach(x=>D.push(x));
     msg('Guardando…','','go');
     const r=await api('alta',{pin:PIN,i:actual.i,d:D,consent:true,by:'RH (tablet)'});
     if(!r.ok){msg('No se guardó',r.error||'','bad');await sleep(2800);return}
