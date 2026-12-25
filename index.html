@@ -93,8 +93,9 @@ function reconocer(desc,plan){let mejor=null,seg=null;
 const RETOS={
   parpadeo:{txt:'Parpadea una vez, despacio',nuevo:()=>({max:0,cerr:false,n:0}),paso(s,m){if(m.ear>s.max)s.max=m.ear;if(s.max<0.16)return false;if(!s.cerr&&m.ear<s.max*0.78)s.cerr=true;else if(s.cerr&&m.ear>s.max*0.88){s.n++;s.cerr=false}return s.n>=1}},
   sonrisa:{txt:'Sonríe con los dientes',nuevo:()=>({base:[],k:0}),paso(s,m){if(s.base.length<5){s.base.push(m.sonrisa);return false}const b=s.base.reduce((x,y)=>x+y,0)/s.base.length;if(m.sonrisa>b*1.07){s.k++}else s.k=0;return s.k>=2}},
-  giro:{txt:'Gira la cabeza a un lado y regresa',nuevo:()=>({giro:false}),paso(s,m){if(m.yaw<0.40||m.yaw>0.60)s.giro=true;return s.giro&&m.yaw>0.43&&m.yaw<0.57}}};
-function elegirRetos(){const k=Object.keys(RETOS).sort(()=>Math.random()-.5);return k.slice(0,2)}
+  giro2:{txt:'Gira la cabeza a un lado, luego al otro y regresa',nuevo:()=>({a:false,b:false}),paso(s,m){if(m.yaw<0.41)s.a=true;if(m.yaw>0.59)s.b=true;return s.a&&s.b&&m.yaw>0.43&&m.yaw<0.57}},
+  giro:{txt:'Gira la cabeza a un lado y regresa',nuevo:()=>({giro:false}),paso(s,m){if(m.yaw<0.41||m.yaw>0.59)s.giro=true;return s.giro&&m.yaw>0.43&&m.yaw<0.57}}};
+function elegirRetos(){const t=Math.random()<.5?'giro':'giro2';return Math.random()<.5?['sonrisa',t]:[t,'sonrisa']}
 
 /* ---------- cola sin conexión (IndexedDB) ---------- */
 function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('kk_chk',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
