@@ -230,6 +230,9 @@ $('#bIni').onclick=iniciar;
 let toques=0;$('#clock').onclick=()=>{if(++toques>=5){toques=0;DBG=!DBG;$('#dbg').style.display=DBG?'block':'none'}};
 addEventListener('online',()=>{estado();vaciar();sincronizar()});addEventListener('offline',estado);
 setInterval(()=>{vaciar();if(navigator.onLine&&modo==='idle')sincronizar()},60000);
+// latido: avisa al sistema que esta tablet está conectada (para el apartado «Estado de checadores»)
+async function latido(){if(!CFG||!navigator.onLine)return;let p=0;try{p=(await qAll()).length}catch(e){}try{await api('latido',{p})}catch(e){}}
+setInterval(latido,60000);setTimeout(latido,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
   estado();$('#suc').textContent=CFG?(CFG.n||''):'';
