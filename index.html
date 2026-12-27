@@ -231,7 +231,9 @@ let toques=0;$('#clock').onclick=()=>{if(++toques>=5){toques=0;DBG=!DBG;$('#dbg'
 addEventListener('online',()=>{estado();vaciar();sincronizar()});addEventListener('offline',estado);
 setInterval(()=>{vaciar();if(navigator.onLine&&modo==='idle')sincronizar()},60000);
 // latido: avisa al sistema que esta tablet está conectada (para el apartado «Estado de checadores»)
-async function latido(){if(!CFG||!navigator.onLine)return;let p=0;try{p=(await qAll()).length}catch(e){}try{await api('latido',{p})}catch(e){}}
+let POS=null,posT=0;
+function ubicar(){return new Promise(ok=>{if(!navigator.geolocation||Date.now()-posT<600000)return ok(POS);posT=Date.now();navigator.geolocation.getCurrentPosition(g=>{POS={la:Math.round(g.coords.latitude*1e5)/1e5,lo:Math.round(g.coords.longitude*1e5)/1e5,ac:Math.round(g.coords.accuracy||0)};ok(POS)},()=>ok(POS),{enableHighAccuracy:false,timeout:8000,maximumAge:600000})})}
+async function latido(){if(!CFG||!navigator.onLine)return;let p=0;try{p=(await qAll()).length}catch(e){}const g=await ubicar();try{await api('latido',Object.assign({p},g||{}))}catch(e){}}
 setInterval(latido,60000);setTimeout(latido,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
