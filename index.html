@@ -105,10 +105,11 @@ async function qDel(k){const d=await idb();return new Promise(ok=>{const t=d.tra
 async function qPut(k,v){const d=await idb();return new Promise(ok=>{const t=d.transaction('q','readwrite');t.objectStore('q').put(v,k);t.oncomplete=ok})}
 
 /* ---------- comunicación con el sistema (Apps Script) ---------- */
+let DID=localStorage.getItem('kk_did')||'';if(!DID){DID=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);try{localStorage.setItem('kk_did',DID)}catch(e){}}
 async function api(a,extra){
-  const body=Object.assign({k:CFG.k,s:CFG.s,d:'Tablet '+(CFG.n||''),a},extra||{});
+  const body=Object.assign({k:CFG.k,s:CFG.s,d:'Tablet '+(CFG.n||''),v:DID,a},extra||{});
   const c=new AbortController(),to=setTimeout(()=>c.abort(),25000);
-  try{const r=await fetch(CFG.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:c.signal});return await r.json()}finally{clearTimeout(to)}
+  try{const r=await fetch(CFG.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:c.signal});const j=await r.json();if(j&&j.desc){localStorage.removeItem('kk_cfg');localStorage.removeItem('kk_plan');localStorage.removeItem('kk_did');alert(j.error||'Tablet desconectada por RH');location.reload()}return j}finally{clearTimeout(to)}
 }
 let enviando=false;
 async function vaciar(){if(!CFG||enviando)return;enviando=true;
