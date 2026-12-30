@@ -152,6 +152,13 @@ async function ciclo(){
   }
 }
 let AJUSTE=false;
+/* el panel del gerente se muestra dentro del checador (así Google no pone su franja) */
+function cerrarAjuste(){const o=document.getElementById('ajuste');if(o){const f=o.querySelector('iframe');if(f)f.src='about:blank';o.remove()}}
+function abrirAjuste(url){cerrarAjuste();const o=document.createElement('div');o.id='ajuste';o.style.cssText='position:fixed;inset:0;z-index:99999;background:#f2efea';
+ o.innerHTML='<iframe style="position:absolute;inset:0;width:100%;height:100%;border:0" referrerpolicy="no-referrer"></iframe><button id="ajX" style="position:absolute;left:8px;bottom:8px;z-index:2;background:#142238;color:#fff;border:0;border-radius:999px;padding:8px 14px;opacity:.7;font-size:13px">✕ Cerrar</button>';
+ document.body.appendChild(o);o.querySelector('iframe').src=url;o.querySelector('#ajX').onclick=cerrarAjuste;
+ clearTimeout(window.__ajT);window.__ajT=setTimeout(cerrarAjuste,35*60000)}
+window.addEventListener('message',e=>{if(e.data==='kk-kio-back')cerrarAjuste()});
 async function verificar(){
   modo='verif';
   try{
@@ -175,7 +182,7 @@ async function verificar(){
     if(AJUSTE){
       AJUSTE=false;msg('Verificando…',a.p.n,'go');
       const r=await api('kio',{i:a.p.i,dd:Array.from(d1.descriptor).map(x=>Math.round(x*10000)/10000)});
-      if(r&&r.ok&&r.code){msg('Bienvenido(a)',r.nombre||a.p.n,'ok');await sleep(600);location.href=CFG.u+(CFG.u.indexOf('?')<0?'?':'&')+'app=kio&k='+r.code+'&r='+encodeURIComponent(location.origin+location.pathname);return}
+      if(r&&r.ok&&r.code){msg('Bienvenido(a)',r.nombre||a.p.n,'ok');await sleep(600);abrirAjuste(CFG.u+(CFG.u.indexOf('?')<0?'?':'&')+'app=kio&k='+r.code+'&r='+encodeURIComponent(location.origin+location.pathname));return}
       msg('Sin acceso',(r&&r.error)||'No se pudo verificar','bad');await sleep(3200);return}
     const ahora=Date.now();
     if(ultimo[a.p.i]&&ahora-ultimo[a.p.i]<ESPERA_REPETIDA){msg('Ya checaste hace un momento',a.p.n,'ok');await sleep(2500);return}
